@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 1,
+  "type": "clapp",
+  "id": "com.breksos.pdfcraft",
+  "name": "PdfCraft",
+  "description": "A full PDF editor where your agent works on the same document, right beside you.",
+  "about": "Read, comment on, fill in, sign, edit and organise PDFs. Work the way you always do, and ask your agent to help on the document you have open: it can find and highlight passages, add notes, fill in forms, rearrange pages and much more. Its changes appear in your window as they are made and share one undo history with yours, so you can take back anything it does. Nothing reaches your file until it is saved, and unsaved work is never thrown away. No account needed. Built on PdfCraft by ArtCraft, free and open source.",
+  "tags": ["pdf", "editor", "documents", "forms", "agent"],
+  "version": "0.23.1",
+  "protocol": 2,
+  "publisher": "berk",
+  "icon": "assets/icon.png",
+  "banner": "assets/banner.png",
+  "launch": {
+    "windows": "bin/pdfcraft.exe",
+    "args": ["app"]
+  },
+  "connector": {
+    "cli": "pdfcraft",
+    "cliBin": "bin/pdfcraft-agent",
+    "commands": [
+      { "name": "status", "about": "the open documents, the page in view and what the person has selected" },
+      { "name": "open", "about": "open a PDF in a tab, or bring its tab to the front" },
+      { "name": "goto", "about": "show a page of the document in front" },
+      { "name": "read", "about": "read the text of the document or of some pages" },
+      { "name": "find", "about": "find a phrase, by page" },
+      { "name": "look", "about": "save a page as a picture and print where it is" },
+      { "name": "comments", "about": "list the comments and highlights" },
+      { "name": "highlight", "about": "highlight text on a page" },
+      { "name": "comment", "about": "put a note on a page" },
+      { "name": "fields", "about": "list the form's fields and their values" },
+      { "name": "fill", "about": "fill in form fields" },
+      { "name": "undo", "about": "take back the last change, the agent's or the person's" },
+      { "name": "redo", "about": "make the undone change again" },
+      { "name": "save", "about": "save to the document's own file, or to a new one" },
+      { "name": "close", "about": "close the document; refused while it has unsaved changes" },
+      { "name": "tools", "about": "list the other document tools" },
+      { "name": "do", "about": "run any of PdfCraft's document tools, including ones that write files, print or sign" }
+    ],
+    "signals": [
+      { "id": "view", "type": "buffered" },
+      { "id": "edited", "type": "context" }
+    ]
+  }
+}

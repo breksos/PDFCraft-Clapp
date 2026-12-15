@@ -1,0 +1,18 @@
+[package]
+name = "pdfcraft-agent"
+description = "The agent's command line for the PdfCraft window that the Clatch launcher runs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pdfcraft-agent"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+craft = { workspace = true, features = ["automation", "control-agents"] }
+serde_json = { workspace = true }
+base64 = "0.23"
