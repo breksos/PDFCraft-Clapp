@@ -1,0 +1,94 @@
+name: Clapp
+
+# Tests the Clatch code, builds PdfCraft for Windows x64 and packs it as a .clapp (clapp/pack.ps1),
+# smoke-tests the packaged CLI and uploads the package. Runs only on a push to main or by hand: nothing
+# scheduled, nothing that mails anyone. Unsigned, as the format has no signature.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clapp-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # The craft-fonts commit upstream's own CI built with.
+  CRAFT_FONTS_REF: b076417b5880bd4154bd22f00695b1d28c6bea83
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+      CRAFT_FONTS_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Check out craft-fonts
+        uses: actions/checkout@v5
+        with:
+          repository: storytold/craft-fonts
+          ref: ${{ env.CRAFT_FONTS_REF }}
+          path: craft-fonts
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: clapp-windows-x64
+          cache-on-failure: true
+
+      # A runner has no key, so every dependency (the clappkit git one included) must resolve without one.
+      - name: Fetch dependencies
+        shell: bash
+        run: cargo fetch --locked
+
+      # The agent CLI, and the
+      # provenance check the clapp's pictures are listed in (the window's end of the pipe, apps/pdfcraft/src/clatch.rs, has no tests of its own).
+      - name: Test the Clatch code
+        shell: bash
+        run: |
+          cargo test --locked -p pdfcraft-agent
+          cargo test --locked -p xtask assets
+
+      - name: Build and pack the .clapp
+        id: pack
+        shell: pwsh
+        run: |
+          ./clapp/pack.ps1
+          $clapp = Get-ChildItem clapp/out -Filter *.clapp
+          if (@($clapp).Count -ne 1) { throw "expected one .clapp, found $(@($clapp).Count)" }
+          "path=$($clapp.FullName)" >> $env:GITHUB_OUTPUT
+          "name=$($clapp.Name)" >> $env:GITHUB_OUTPUT
+
+      # The CLI is a console program, so a headless runner can run it. `status` must fail with the
+      # agent CLI's own "window is not running" sentence: that proves it got as far as dialling the app.
+      - name: Smoke-test the packaged CLI
+        shell: bash
+        run: |
+          bin="clapp/pkg/$(node -p 'require("./clapp/pkg/clatch.json").connector.cliBin').exe"
+          echo "cliBin: $bin"
+          "$bin" --help | head -n 3
+          listed="$("$bin" --help | grep -oE '^  [a-z]+' | tr -d ' ' | sort)"
+          declared="$(node -p 'require("./clapp/pkg/clatch.json").connector.commands.map(c=>c.name).join("\n")' | sort)"
+          diff <(echo "$listed") <(echo "$declared") || { echo "::error::the CLI's manual and clatch.json declare different verbs"; exit 1; }
+          if out="$("$bin" status 2>&1)"; then echo "::error::status succeeded with no window open"; exit 1; fi
+          echo "status refused: $out"
+          find clapp/pkg -type f | sort
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: ${{ steps.pack.outputs.path }}
+          if-no-files-found: error
+          compression-level: 0

@@ -2195,3 +2195,25 @@ kind = "icon"
 usage = "UI icon, embedded via crates/ui-egui/src/icon_data.rs"
 sha256 = "327d197328f9feb1f88c36c9db04e9b00fe717d877459f92fcd892f5e4c349fa"
 
+
+[[asset]]
+path = "clapp/assets/icon.png"
+title = "PdfCraft clapp icon"
+author = "breksos (drawn by `clapp/art.ps1`)"
+source = "this repository"
+licence = "MIT OR Apache-2.0"
+licence_file = "LICENSE-MIT"
+kind = "icon"
+usage = "Clatch package: the app icon (clapp/clatch.json), drawn by clapp/art.ps1, not embedded in the programs"
+sha256 = "f123b2e29d9c4893f8e11125d0d93f06a836012eeb4dce8489eff45c217c7cfc"
+
+[[asset]]
+path = "clapp/assets/banner.png"
+title = "PdfCraft clapp banner"
+author = "breksos (drawn by `clapp/art.ps1`)"
+source = "this repository"
+licence = "MIT OR Apache-2.0"
+licence_file = "LICENSE-MIT"
+kind = "image"
+usage = "Clatch package: the library banner (clapp/clatch.json), drawn by clapp/art.ps1, not embedded in the programs"
+sha256 = "796186aa86c470c77bfb7a263a16531b3a115e002ac7b45c9b45dca66b1fbb30"
