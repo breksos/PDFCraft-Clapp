@@ -1,0 +1,101 @@
+# The macOS clapps (clapp/pack-macos.sh), one per architecture, as run artifacts. Nothing is
+# published. Apart from clapp.yml because a cold build takes hours.
+#
+# Ways in: every push to main, or Actions > macOS clapp > Run workflow on any branch.
+name: macOS clapp
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clapp-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # The craft-fonts commit upstream built with (as clapp.yml).
+  CRAFT_FONTS_REF: b076417b5880bd4154bd22f00695b1d28c6bea83
+  CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+  CRAFT_FONTS_REQUIRED: "1"
+
+jobs:
+  clapp:
+    name: macOS clapp (${{ matrix.arch }})
+    # Apple Silicon runner; the Intel build cross-compiles on it. 360 minutes is the hosted maximum.
+    runs-on: macos-15
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, macho: arm64, target: aarch64-apple-darwin }
+          - { arch: x64, macho: x86_64, target: x86_64-apple-darwin }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out craft-fonts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: storytold/craft-fonts
+          ref: ${{ env.CRAFT_FONTS_REF }}
+          path: craft-fonts
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          key: clapp-macos-${{ matrix.arch }}
+          cache-on-failure: true
+      # A runner has no key, so every dependency (the clappkit git one included) must resolve without one.
+      - name: Fetch dependencies
+        run: cargo fetch --locked
+      - name: Build and pack the .clapp
+        run: clapp/pack-macos.sh ${{ matrix.target }}
+      - name: Smoke-test the packed .clapp
+        env:
+          ARCH: ${{ matrix.arch }}
+          MACHO: ${{ matrix.macho }}
+        run: |
+          set -euo pipefail
+          (cd clapp/out && shasum -a 256 -c "com.breksos.pdfcraft-macos-$ARCH.clapp.sha256")
+          dir="$(mktemp -d)"
+          unzip -q "clapp/out/com.breksos.pdfcraft-macos-$ARCH.clapp" -d "$dir"
+          cd "$dir"
+          find . -type f | sort
+          jq -e '(.launch | del(.args) | keys) == ["macos"]' clatch.json
+          launch="$(jq -r .launch.macos clatch.json)"
+          cli="$(jq -r .connector.cliBin clatch.json)"
+          for f in "$launch" "$cli"; do
+            test -x "$f"
+            test "$(lipo -archs "$f")" = "$MACHO"
+            codesign --verify --strict "$f"
+          done
+          for f in "$(jq -r .icon clatch.json)" "$(jq -r .banner clatch.json)"; do test -f "$f"; done
+          if [ "$MACHO" = x86_64 ] && ! arch -x86_64 /usr/bin/true; then
+            echo "::notice::no Rosetta on this runner: the Intel CLI was checked but not run"
+            exit 0
+          fi
+          help="$("./$cli" help)"
+          echo "$help"
+          jq -r '.connector.commands[].name' clatch.json | while read -r c; do
+            grep -qw -- "$c" <<<"$help" || { echo "::error::help does not list '$c'"; exit 1; }
+          done
+          # With no app running it must fail with its own sentence.
+          if out="$("./$cli" status 2>&1)"; then echo "::error::status succeeded with no app running"; exit 1; fi
+          echo "$out"
+          grep -q "PdfCraft is not running" <<<"$out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: com.breksos.pdfcraft-macos-${{ matrix.arch }}-clapp
+          path: clapp/out/*
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
